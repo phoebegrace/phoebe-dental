@@ -193,7 +193,7 @@ footer p{font-size:.92rem;color:var(--soft);max-width:78ch}
   .hero{grid-template-columns:1fr;min-height:0;padding-top:1.6rem}.hero-art{order:-1}.hero-art img{width:min(70%,300px)}.hint{margin-top:0}
   .treat,.est,.visit,.brush{grid-template-columns:1fr}.detail,.est-card{position:static}.detail{scroll-margin-bottom:5.5rem}
   .steps{grid-template-columns:1fr 1fr}
-  .stage{aspect-ratio:4/3}.tour-pic>img,#dots{aspect-ratio:4/3}
+  .stage{aspect-ratio:4/3}.tour-pic>img,#dots{aspect-ratio:16/10}.tour-pic>img{object-position:100% 50%}
   .pop,.pop.up{position:static;width:auto;transform:none;border-radius:0 0 30px 30px;box-shadow:none;scroll-margin-bottom:5.5rem}
   .fields{grid-template-columns:1fr}
   .stickybook.show{display:flex}

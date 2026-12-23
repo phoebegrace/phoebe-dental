@@ -92,7 +92,7 @@ const keys = Object.keys(TOUR), pic = $('#tourPic'), pop = $('#pop'); let openSp
 $('#dots').innerHTML = keys.map(k => `<button class="dot" data-k="${k}" aria-expanded="false" aria-label="${SPOTS[k][0]}"></button>`).join('');
 $('#tourList').innerHTML = keys.map(k => `<button data-k="${k}" aria-pressed="false">${SPOTS[k][0]}</button>`).join('');
 function spotAt(k) {                                  // where a dot lands once the picture is cropped to fit
-  const im = pic.querySelector('img'), a = im.clientWidth / im.clientHeight, s = Math.min(1, a / (16 / 9)); return [(TOUR[k][0] - .5) / s + .5, TOUR[k][1]];
+  const im = pic.querySelector('img'), a = im.clientWidth / im.clientHeight, s = Math.min(1, a / (16 / 9)); return [(TOUR[k][0] - (1 - s)) / s, TOUR[k][1]];
 }
 function placeDots() {
   $$('.dot').forEach(d => { const [x, y] = spotAt(d.dataset.k); d.style.left = `clamp(28px, ${x * 100}%, calc(100% - 28px))`; d.style.top = y * 100 + '%'; d.hidden = x < .04 || x > .96; });
@@ -217,12 +217,13 @@ $('#bBack').onclick = () => { b.step = Math.max(0, b.step - 1); drawBooking(true
 const HOURS = { 1: [9, 18], 2: [9, 18], 3: [9, 18], 4: [9, 18], 5: [9, 18], 6: [9, 16] }, NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const clock = h => (h > 12 ? h - 12 : h) + ':00 ' + (h >= 12 ? 'pm' : 'am');
 function openNow() {
-  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' })), d = now.getDay(), h = now.getHours() + now.getMinutes() / 60, t = HOURS[d];
-  const open = !!t && h >= t[0] && h < t[1]; let text, long;
+  const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' })), d = now.getDay(), h = now.getHours() + now.getMinutes() / 60;
+  const hoursOn = x => HOLIDAYS.includes(iso(x).slice(5)) ? null : HOURS[x.getDay()];
+  const t = hoursOn(now), open = !!t && h >= t[0] && h < t[1]; let text, long;
   if (open) { text = 'Open now'; long = `We are open now, until ${clock(t[1])} today.`; }
-  else { let n = d, k = 0; if (!(t && h < t[0])) do { n = (n + 1) % 7; k++; } while (!HOURS[n]);
-    const when = k === 0 ? 'today' : k === 1 ? 'tomorrow' : 'on ' + NAMES[n]; text = 'Closed now'; long = `We are closed right now. We open ${when} at ${clock(HOURS[n][0])}.`; }
-  $('#openPill').classList.toggle('on', open); $('#openText').textContent = text; $('#openLong').textContent = long + ' Times are Manila time.';
+  else { const n = new Date(now); let k = 0; if (!(t && h < t[0])) do { n.setDate(n.getDate() + 1); k++; } while (!hoursOn(n));
+    const when = k === 0 ? 'today' : k === 1 ? 'tomorrow' : 'on ' + NAMES[n.getDay()]; text = 'Closed now'; long = `We are closed right now. We open ${when} at ${clock(hoursOn(n)[0])}.`; }
+  $('#openPill').classList.toggle('on', open); $('#openText').textContent = text; $('#openLong').textContent = long + ' Times are Manila time. Closed on 25 December and 1 January.';
   $('#hours').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<div class="${i === d ? 'today' : ''}"><dt>${NAMES[i]}</dt><dd>${HOURS[i] ? clock(HOURS[i][0]) + ' to ' + clock(HOURS[i][1]) : 'Closed'}</dd></div>`).join('');
 }
 
@@ -312,6 +313,11 @@ function motion() {
   G.fromTo('.steps-line i', { scaleX: 0 }, { scaleX: 1, ease: 'none', scrollTrigger: { trigger: '.steps', start: 'top 82%', end: 'bottom 60%', scrub: .5 } });
   addEventListener('load', () => ST.refresh());
   if (window.ResizeObserver) new ResizeObserver(() => ST.refresh(true)).observe($('main'));      // the booking card and the treatment panel change height
+  // a refresh can land in the middle of a glide to a section and stop it short, so remember where a link was heading and finish the trip
+  let goal = null, goalAt = 0;
+  addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href^="#"]'), to = a && document.getElementById(a.getAttribute('href').slice(1)); if (to) { goal = to; goalAt = performance.now(); } }, true);
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { goal = null; }, { passive: true, capture: true }));
+  ST.addEventListener('refresh', () => { if (goal && performance.now() - goalAt < 6000 && Math.abs(goal.getBoundingClientRect().top - 90) > 4) goal.scrollIntoView({ behavior: 'smooth', block: 'start' }); goal = null; });
 }
 window.__dental = { b, qty, bubbles: () => B };      // a small window for the tests
 const hot = window.claude && window.claude.hot;
