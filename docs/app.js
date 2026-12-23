@@ -46,7 +46,8 @@ function showTreat(i, focus) {
   if (focus) $$('.tcard')[pick].focus();
   if (anim) { G.from('#treatDetail > :not(img)', { y: 16, opacity: 0, duration: .45, stagger: .05, ease: 'back.out(1.6)' }); G.from('#treatDetail img', { scale: .3, rotate: -30, duration: .9, ease: 'elastic.out(1,.55)' }); }
 }
-$('#treatGrid').onclick = e => { const b = e.target.closest('.tcard'); if (b) showTreat(+b.dataset.i); };
+$('#treatGrid').onclick = e => { const card = e.target.closest('.tcard'); if (!card) return; showTreat(+card.dataset.i);
+  if (matchMedia('(max-width: 900px)').matches) $('#treatDetail').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'nearest' }); };      // on a phone the details sit below the list
 $('#treatGrid').onkeydown = e => { const d = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: -1, ArrowUp: -2 }[e.key]; if (d) { e.preventDefault(); showTreat(pick + d, true); } };
 $('#treatDetail').onclick = e => { const a = e.target.closest('[data-book]'); if (a) { b.treat = a.dataset.book; b.step = 1; drawBooking(); } };
 
@@ -220,9 +221,9 @@ function paint() {
   for (const p of rings) { cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 + p.t * .9), 0, 6.2832); cx.lineWidth = 2.5 * (1 - p.t); cx.strokeStyle = `rgba(${p.blue ? '90,160,255' : '255,120,185'},${.8 * (1 - p.t)})`; cx.stroke();
     for (let k = 0; k < 6; k++) { const a = k * 1.047 + .4; cx.beginPath(); cx.arc(p.x + Math.cos(a) * p.r * (1 + p.t * 1.5), p.y + Math.sin(a) * p.r * (1 + p.t * 1.5), 2.4 * (1 - p.t), 0, 6.2832); cx.fillStyle = cx.strokeStyle; cx.fill(); } }
 }
-let lastT = 0;
+let lastT = 0, looping = false;
 function drift(t) {
-  if (!live) return; const dt = Math.min(50, t - lastT || 16) / 16; lastT = t;
+  if (!live) { looping = false; return; } const dt = Math.min(50, t - lastT || 16) / 16; lastT = t;
   B.forEach((o, i) => { o.y -= o.vy * dt; o.ph += .012 * dt; o.x += Math.sin(o.ph) * .25 * dt; if (o.y < -o.r - 10) B[i] = fresh(true); });
   rings = rings.filter(p => (p.t += .045 * dt) < 1); paint(); requestAnimationFrame(drift);
 }
@@ -231,7 +232,7 @@ cv.addEventListener('pointermove', e => { cv.style.cursor = under(e) >= 0 ? 'poi
 cv.addEventListener('pointerdown', e => { const i = under(e); if (i < 0) return; const o = B[i]; rings.push({ x: o.x, y: o.y, r: o.r, t: 0, blue: o.blue }); B[i] = fresh(true); popped++;
   $('#popHint').textContent = popped === 1 ? 'Pop. There are plenty more.' : popped < 5 ? 'Keep going.' : 'That is the feeling we are going for.';
   if (calm) { rings = []; paint(); } });
-new IntersectionObserver(es => { const on = es[0].isIntersecting && !calm; if (on && !live) { live = true; lastT = 0; requestAnimationFrame(drift); } else if (!on) live = false; }).observe(cv);
+new IntersectionObserver(es => { const on = es[0].isIntersecting && !calm; live = on; if (on && !looping) { looping = true; lastT = performance.now(); requestAnimationFrame(drift); } }).observe(cv);
 addEventListener('resize', sizeBubbles);
 
 /* ---------- the book button that follows you on a phone ---------- */
@@ -242,7 +243,10 @@ watch.observe($('#hero')); watch.observe($('#book'));
 /* ---------- start, keeping what someone had chosen if the page is refreshed for them ---------- */
 function start(saved) {
   if (saved && saved.b) Object.assign(b, saved.b); if (saved && saved.qty) Object.assign(qty, saved.qty); if (saved && saved.months) $('#months').value = saved.months;
-  if (b.step > 0 && b.step < 4 && !b.treat) b.step = 0; if (b.day && !dayOf(b.day)) { b.day = b.time = null; if (b.step > 1) b.step = 1; }
+  if (b.day && !dayOf(b.day)) b.day = b.time = null;                       // a saved day may have passed
+  if (!byId(b.treat)) { b.treat = null; b.step = 0; } else if (!b.day) b.step = Math.min(b.step, 1); else if (!b.time) b.step = Math.min(b.step, 2);
+  else if (b.step === 4 && (b.name.trim().length < 2 || b.phone.replace(/\D/g, '').length < 10)) b.step = 3;
+  b.step = Math.max(0, Math.min(4, b.step | 0));
   showTreat(0); studio(); placeDots(); timer(); drawEst(); drawBooking(); openNow(); sizeBubbles(); setInterval(openNow, 60000);
   try { motion(); } catch (err) { console.warn('Motion is off:', err); }
 }
